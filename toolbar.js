@@ -1,4 +1,4 @@
-// Logseq DB mobile web toolbar (prototype): outdent / indent above the keyboard.
+// Logseq DB mobile web toolbar: editing buttons above the iPhone keyboard.
 // Loaded into the Logseq page itself by index.html, because a plugin's own
 // isolated frame cannot see where the keyboard is.
 (() => {
@@ -7,9 +7,19 @@
   window.__lsKbToolbar?.destroy()
 
   const HEIGHT = 44
+  // Each button has an `icon` (SVG path) or `text`, and one action:
+  //  command: a Logseq command     insert: text to type     action: a function
   const BUTTONS = [
     { label: 'Outdent', icon: 'M20 12H4m6-6-6 6 6 6', command: 'logseq.editor/outdent' },
     { label: 'Indent', icon: 'M4 12h16m-6-6 6 6-6 6', command: 'logseq.editor/indent' },
+    { label: 'TODO', icon: 'M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zm3 8 3 3 5-6', command: 'logseq.editor/cycle-todo' },
+    { label: 'Tag', text: '#', insert: '#' },
+    { label: 'Page link', text: '[[ ]]', action: () => insertPageLink() },
+    { label: 'Commands', text: '/', insert: '/' },
+    // iOS opens the file picker only once the finger lifts.
+    { label: 'Photo or file', icon: 'M4 8a1 1 0 0 1 1-1h3l2-3h4l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zm8 1.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z', action: () => document.getElementById('upload-file')?.click(), onRelease: true },
+    { label: 'Undo', icon: 'M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3', command: 'logseq.editor/undo', history: true },
+    { label: 'Redo', icon: 'm15 14 5-5-5-5m5 5H10a6 6 0 0 0 0 12h3', command: 'logseq.editor/redo', history: true },
   ]
 
   const abort = new AbortController()
@@ -23,7 +33,7 @@
     #${ID} {
       position: fixed; top: 0; left: 0; z-index: 9999;
       display: none; box-sizing: border-box; height: ${HEIGHT}px;
-      padding: 0 8px; gap: 4px; align-items: center;
+      padding: 0 4px; align-items: center;
       background: var(--ls-secondary-background-color, #f7f7f7);
       color: var(--ls-primary-text-color, #333);
       border-top: 1px solid var(--ls-border-color, #ccc);
@@ -31,7 +41,8 @@
     }
     #${ID}.visible { display: flex; }
     #${ID} button {
-      width: 48px; height: 40px; border-radius: 8px;
+      flex: 1 1 0; min-width: 0; max-width: 56px; height: 40px; border-radius: 8px;
+      font-size: 19px; font-weight: 500; white-space: nowrap; letter-spacing: -1px;
       display: flex; align-items: center; justify-content: center;
     }
     #${ID} button.pressed { background: var(--ls-tertiary-background-color, #ddd); }
@@ -56,9 +67,11 @@
   let inserted = [] // letters inserted for iOS since the last keydown
   let inserting = false // true during our own edits
 
-  const run = (command) => {
+  const run = (command, history) => {
     const editor = document.activeElement
-    if (isBlockEditor(editor)) {
+    if (history) {
+      move = unconfirmed = null // these change the text on purpose, so do not put it back
+    } else if (isBlockEditor(editor)) {
       const { value, selectionStart: caret } = editor
       const stale = move?.editor === editor ? move.stale : []
       move = { editor, stale: [...stale, value], value, caret }
@@ -138,6 +151,40 @@
       lost.map(({ key }) => key).join(''))
   }
 
+  // The block being edited, with any letters still on their way included.
+  const settledEditor = () => {
+    const editor = document.activeElement
+    if (!isBlockEditor(editor)) return null
+    if (unconfirmed) insertLost(unconfirmed.length)
+    if (move) restore()
+    return editor
+  }
+
+  // Like the native app, start a new word: Logseq opens its # and / menus only there.
+  const spaceBefore = ({ value, selectionStart }) =>
+    selectionStart > 0 && !/\s/.test(value[selectionStart - 1]) ? ' ' : ''
+
+  const insert = (text) => {
+    const editor = settledEditor()
+    if (!editor) return
+    const { selectionEnd: end } = editor
+    replaceRange(editor, end, end, spaceBefore(editor) + text)
+  }
+
+  const insertPageLink = () => {
+    const editor = settledEditor()
+    if (!editor) return
+    const { selectionStart: start, selectionEnd: end, value } = editor
+    const selected = value.slice(start, end)
+    replaceRange(editor, start, end, `${spaceBefore(editor)}[[${selected}]]`)
+    if (selected) return
+    const caret = editor.selectionStart - 2
+    editor.setSelectionRange(caret, caret)
+    remember()
+    // Logseq looks for a cursor between brackets, and opens page search, on keyup.
+    editor.dispatchEvent(new KeyboardEvent('keyup', { key: '[', bubbles: true }))
+  }
+
   // Before Logseq acts on Backspace, Enter and the like, give it the full text.
   window.addEventListener('keydown', (e) => {
     inserted = [] // iOS finishes with one key before it sends the next
@@ -186,17 +233,24 @@
     }
   }, { signal, capture: true })
 
-  for (const { label, icon, command } of BUTTONS) {
+  for (const { label, icon, text, command, insert: typed, action, history, onRelease } of BUTTONS) {
     const button = document.createElement('button')
     button.type = 'button'
     button.setAttribute('aria-label', label)
-    button.innerHTML =
+    if (text) button.textContent = text
+    else button.innerHTML =
       `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${icon}"/></svg>`
+    const act = () => {
+      if (command) run(command, history)
+      else if (typed) insert(typed)
+      else action()
+    }
     button.addEventListener('pointerdown', () => {
       button.classList.add('pressed')
-      run(command)
+      if (!onRelease) act()
     })
+    if (onRelease) button.addEventListener('pointerup', act)
     for (const type of ['pointerup', 'pointercancel']) {
       button.addEventListener(type, () => button.classList.remove('pressed'))
     }
