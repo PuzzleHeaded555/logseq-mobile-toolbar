@@ -7,8 +7,11 @@
   </head>
   <body>
     <script>
+      // Same as logseq.Experiments.loadScripts(), which only works when the plugin
+      // is served from Logseq's own address. This goes through the message channel.
       logseq
-        .ready(() => logseq.Experiments.loadScripts(new URL('toolbar.js', location.href).href))
+        .ready(() => logseq._execCallableAPIAsync(
+          'exper_load_scripts', logseq.baseInfo.id, new URL('toolbar.js', location.href).href))
         .catch(console.error)
     </script>
   </body>
