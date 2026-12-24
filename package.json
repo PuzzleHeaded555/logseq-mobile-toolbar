@@ -1,10 +1,14 @@
 {
   "name": "logseq-mobile-toolbar",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Editing buttons above the iPhone keyboard in the Logseq DB web app",
   "main": "index.html",
+  "author": "PuzzleHeaded555",
+  "license": "MIT",
+  "repository": "https://github.com/PuzzleHeaded555/logseq-mobile-toolbar",
   "logseq": {
     "id": "logseq-mobile-toolbar",
-    "title": "Mobile Keyboard Toolbar"
+    "title": "Mobile Keyboard Toolbar",
+    "icon": "./icon.png"
   }
 }

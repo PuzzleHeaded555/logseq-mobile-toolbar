@@ -74,3 +74,9 @@ The toolbar does not collect or send your notes. Its files load from GitHub Page
 - `toolbar.js`: the toolbar itself. Buttons are listed in `BUTTONS` near the top.
 
 To try changes, serve the folder with any web server that sends an `Access-Control-Allow-Origin` header, then load its address with **Load plugin from web url**.
+
+To publish a release, update `version` in `package.json`, then push a matching tag such as `v0.3.0`. GitHub packages it automatically.
+
+## License
+
+[MIT](LICENSE)
