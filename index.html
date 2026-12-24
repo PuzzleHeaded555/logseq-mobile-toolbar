@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Mobile Keyboard Toolbar</title>
+    <script src="https://cdn.jsdelivr.net/npm/@logseq/libs@0.3.6/dist/lsplugin.user.min.js"></script>
+  </head>
+  <body>
+    <script>
+      logseq
+        .ready(() => logseq.Experiments.loadScripts(new URL('toolbar.js', location.href).href))
+        .catch(console.error)
+    </script>
+  </body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "name": "logseq-mobile-toolbar",
+  "version": "0.1.1",
+  "description": "Outdent and indent buttons above the iPhone keyboard in the Logseq DB web app",
+  "main": "index.html",
+  "logseq": {
+    "id": "logseq-mobile-toolbar",
+    "title": "Mobile Keyboard Toolbar"
+  }
+}
