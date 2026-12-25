@@ -1,4 +1,4 @@
-// Logseq DB mobile web toolbar: editing buttons above the iPhone keyboard.
+// Logseq DB mobile web toolbar: editing buttons above the phone keyboard.
 // Loaded into the Logseq page itself by index.html, because a plugin's own
 // isolated frame cannot see where the keyboard is.
 (() => {
@@ -52,6 +52,34 @@
   bar.id = ID
   bar.setAttribute('role', 'toolbar')
   bar.setAttribute('aria-label', 'Editing')
+
+  // Android keyboards build up each word before handing it over. A button that acts
+  // on an unfinished word can lose it, and Logseq does not save or open its menus
+  // until the word is done. Losing focus finishes the word; doing that and coming
+  // straight back, unseen by Logseq, keeps the keyboard open.
+  let composing = null // the editor holding an unfinished word
+  let refocusing = false
+  document.addEventListener('compositionstart', ({ target }) => {
+    if (isBlockEditor(target)) composing = target
+  }, { signal, capture: true })
+  document.addEventListener('compositionend', () => { composing = null }, { signal, capture: true })
+  for (const type of ['blur', 'focus', 'focusin', 'focusout']) {
+    window.addEventListener(type, (e) => {
+      if (refocusing) e.stopImmediatePropagation()
+    }, { signal, capture: true })
+  }
+
+  const finishWord = () => {
+    const editor = composing
+    composing = null
+    if (!editor || editor !== document.activeElement) return
+    const { selectionStart, selectionEnd } = editor
+    refocusing = true
+    editor.blur()
+    editor.focus({ preventScroll: true })
+    refocusing = false
+    editor.setSelectionRange(selectionStart, selectionEnd)
+  }
 
   // Moving a block makes Logseq replace its textarea, filled from a copy of the
   // text taken when the command started. Letters typed around then get lost:
@@ -195,6 +223,9 @@
   // After Logseq has acted, which can change the text without an input event.
   window.addEventListener('keydown', (e) => {
     if (!isBlockEditor(e.target)) return
+    // Android does not say which key it was. Its letters arrive as input events, and
+    // reading the text any later could pick up the old text Logseq writes back.
+    if (e.key === 'Unidentified' && !e.defaultPrevented) return
     if (e.defaultPrevented || [...e.key].length !== 1) {
       setTimeout(remember)
       return
@@ -242,6 +273,7 @@
       `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
         stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${icon}"/></svg>`
     const act = () => {
+      finishWord()
       if (command) run(command, history)
       else if (typed) insert(typed)
       else action()
@@ -266,7 +298,7 @@
     }, { passive: false })
   }
 
-  // iOS overlays the keyboard on the page; only visualViewport reveals its top edge.
+  // Phones overlay the keyboard on the page; only visualViewport reveals its top edge.
   const place = () => {
     const vv = window.visualViewport
     bar.style.width = `${vv.width}px`
